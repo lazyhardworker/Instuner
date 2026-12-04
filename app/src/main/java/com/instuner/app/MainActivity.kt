@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         drawArc(green, 166f, 28f, false, topLeft, arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
         val angle = Math.toRadians((180f + cents.coerceIn(-50f, 50f) * 1.8f).toDouble()); val center = Offset(size.width / 2f, size.height - stroke); val radius = size.height - stroke * 1.5f
         drawLine(if (good) green else ink, center, Offset(center.x + kotlin.math.cos(angle).toFloat() * radius, center.y + kotlin.math.sin(angle).toFloat() * radius), strokeWidth = 5f)
-        drawCircle(if (active) ink else ink.copy(alpha = .5f), center, 8f)
+        drawCircle(if (active) ink else ink.copy(alpha = .5f), 8f, center)
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 34.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text("Flat", color = ink.copy(alpha = .7f)); Text("Sharp", color = ink.copy(alpha = .7f)) }
 }
