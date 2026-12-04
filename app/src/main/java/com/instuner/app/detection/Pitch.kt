@@ -39,7 +39,11 @@ class YinDetector(private val sampleRate: Int, private val minHz: Float = 50f, p
         for (lag in 1..maxLag) {
             var d = 0f
             for (i in 0 until samples.size - lag) { val delta = samples[i] - samples[i + lag]; d += delta * delta }
-            diff[lag] = d; running += d / lag; cmnd[lag] = if (running == 0f) 1f else diff[lag] * lag / running
+            diff[lag] = d
+            // YIN's cumulative mean normalized difference uses the sum of
+            // difference values, not a sum weighted by 1 / lag.
+            running += d
+            cmnd[lag] = if (running == 0f) 1f else diff[lag] * lag / running
         }
         val threshold = 0.18f
         var tau = -1
