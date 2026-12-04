@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
     var editing by remember { mutableStateOf<Tuning?>(null) }
     Column(Modifier.fillMaxSize().padding(20.dp)) { Text("Tunings", style = MaterialTheme.typography.headlineMedium); Spacer(Modifier.height(12.dp)); LazyColumn { items(Presets.all + custom) { tuning -> ListItem(headlineContent = { Text(tuning.name) }, supportingContent = { Text("${tuning.instrument} · ${tuning.notes.joinToString("  ")}") }, modifier = Modifier.clickable { onSelected(tuning) }, trailingContent = { Row { if (tuning.custom) { TextButton(onClick = { editing = tuning }) { Text("Edit") }; TextButton(onClick = { onCustomChanged(custom - tuning) }) { Text("Delete") } }; if (tuning.id == selected.id) Text("✓", color = MaterialTheme.colorScheme.primary) } }) } } }
         Button(onClick = { editing = Tuning("custom_${System.currentTimeMillis()}", "My tuning", "Guitar", listOf(40,45,50,55,59,64), true) }, modifier = Modifier.fillMaxWidth()) { Text("Create custom tuning") }
-    }
+    // The Column is closed above; keep TuningPicker open for the editor overlay.
     editing?.let { CustomEditor(it, { saved -> onCustomChanged((custom.filterNot { it.id == saved.id }) + saved); editing = null }, { editing = null }) }
 }
 
