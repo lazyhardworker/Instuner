@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.instuner.app.audio.MicrophoneEngine
+import com.instuner.app.audio.KarplusStrongSynthesizer
 import com.instuner.app.data.Presets
 import com.instuner.app.data.Tuning
 import com.instuner.app.detection.PitchMath
@@ -38,14 +39,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { InstunerApp() } }
     override fun onPause() { super.onPause(); engine?.stop(); referenceTrack?.release(); referenceTrack = null }
     override fun onResume() { super.onResume(); if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) engine?.start() }
-    private fun playReference(midi: Int, a4: Float, restart: () -> Unit) {
+    private fun playReference(midi: Int, a4: Float, instrument: String, restart: () -> Unit) {
         engine?.stop(); referenceTrack?.release()
-        val sampleRate = 44100; val durationMs = 700; val count = sampleRate * durationMs / 1000
-        val frequency = PitchMath.midiToFrequency(midi, a4); val pcm = ShortArray(count)
-        for (i in pcm.indices) pcm[i] = (kotlin.math.sin(2.0 * Math.PI * frequency * i / sampleRate) * 0.22 * Short.MAX_VALUE).toInt().toShort()
+        val sampleRate = 44100; val pcm = KarplusStrongSynthesizer(sampleRate).render(midi, a4, instrument)
+        val durationMs = pcm.size * 1000L / sampleRate
         val track = AudioTrack.Builder().setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()).setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(pcm.size * 2).setTransferMode(AudioTrack.MODE_STATIC).build()
         referenceTrack = track; track.write(pcm, 0, pcm.size); track.play()
-        android.os.Handler(mainLooper).postDelayed({ if (referenceTrack === track) { track.release(); referenceTrack = null; restart() } }, durationMs.toLong() + 80)
+        android.os.Handler(mainLooper).postDelayed({ if (referenceTrack === track) { track.release(); referenceTrack = null; restart() } }, durationMs + 80)
     }
     @Composable private fun InstunerApp() {
         val store = remember { com.instuner.app.data.TuningStore(this) }; val scope = rememberCoroutineScope(); var custom by remember { mutableStateOf(emptyList<Tuning>()) }
@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         fun start() { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.RECORD_AUDIO) else { engine?.stop(); engine = MicrophoneEngine({ value -> pitch = value }, { error = "Microphone unavailable: $it" }); engine?.start() } }
         LaunchedEffect(Unit) { start() }
         MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8BD5A8), background = Color(0xFF101411), surface = Color(0xFF1A211D))) {
-            Surface(Modifier.fillMaxSize()) { if (showTunings) TuningPicker(tuning, custom, { chosen -> tuning = chosen; scope.launch { store.save(custom, chosen.id) }; showTunings = false; locked = null }, { updated -> custom = updated; scope.launch { store.save(updated, tuning.id) } }) else Tuner(tuning, pitch, a4, chromatic, locked, error, { start() }, { showTunings = true }, { chromatic = !chromatic }, { locked = if (locked == it) null else it }, { error = null }, { a4 = it }, { note -> playReference(note, a4) { start() } }) }
+            Surface(Modifier.fillMaxSize()) { if (showTunings) TuningPicker(tuning, custom, { chosen -> tuning = chosen; scope.launch { store.save(custom, chosen.id) }; showTunings = false; locked = null }, { updated -> custom = updated; scope.launch { store.save(updated, tuning.id) } }) else Tuner(tuning, pitch, a4, chromatic, locked, error, { start() }, { showTunings = true }, { chromatic = !chromatic }, { note -> locked = if (locked == note) null else note; playReference(note, a4, tuning.instrument) { start() } }, { error = null }, { a4 = it }, { note -> playReference(note, a4, tuning.instrument) { start() } }) }
         }
     }
 }
